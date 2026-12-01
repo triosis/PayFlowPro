@@ -605,6 +605,26 @@
         </div>
 
         <div class="dashboard-section">
+            <details class="card" id="loginApprovals">
+                <summary>Login approvals</summary>
+                <form id="loginApproverForm" class="form-grid">
+                    <div class="form-group">
+                        <label for="loginApproverEmail">Approver email</label>
+                        <input id="loginApproverEmail" type="email" autocomplete="username" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginApproverPassword">Password</label>
+                        <input id="loginApproverPassword" type="password" autocomplete="current-password" required>
+                    </div>
+                    <button type="submit" class="btn">Sign in to review requests</button>
+                </form>
+                <button id="refreshLoginApprovals" type="button" class="btn" hidden>Refresh approvals</button>
+                <p id="loginApprovalsStatus" role="status"></p>
+                <ul id="loginApprovalRequests"></ul>
+            </details>
+        </div>
+
+        <div class="dashboard-section">
             <div class="card">
                 <h3 data-i18n="register_update_employee">Register / Update Employee</h3>
                 <div class="form-grid">
@@ -774,6 +794,9 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
+        import('./login-approvals.js').then(({ setupLoginApprovals }) => setupLoginApprovals(app)).catch(() => {
+            document.getElementById('loginApprovalsStatus').textContent = 'Could not load login approvals.';
+        });
         let currencySymbol = localStorage.getItem("currencySymbol") || "₹";
         const toAmount = (value) => Number(String(value ?? 0).replace(/[^0-9.\-]/g, '')) || 0;
         const formatMoney = (value) => `${currencySymbol}${toAmount(value).toLocaleString('en-IN')}`;
