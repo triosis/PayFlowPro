@@ -33,14 +33,15 @@ export function setupLoginApprovals(app) {
         for (const request of data.requests) {
             const item = document.createElement('li');
             const detail = document.createElement('span');
-            detail.textContent = `${request.employeeId} · ${request.recovery ? 'Manual identity verification required' : 'Teamsive code verified'} `;
+            const time = new Date(request.createdAt).toLocaleString();
+            detail.textContent = `${request.employeeId} · ${request.codeSubmitted ? 'Code submitted on the new phone' : 'Manual identity verification required'} · ${time} `;
             item.append(detail);
             for (const approve of [true, false]) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.textContent = approve ? 'Approve' : 'Reject';
                 button.addEventListener('click', () => {
-                    if (approve && request.recovery && !window.confirm('Approve recovery only after verifying the employee independently. Confirm that you verified their identity.')) return;
+                    if (approve && !window.confirm('Confirm this employee requested access before approving the new phone.')) return;
                     run(async () => {
                         await call({ action: 'decide', employeeId: request.employeeId, requestId: request.requestId, approve });
                         await loadRequests();
