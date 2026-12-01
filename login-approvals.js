@@ -11,6 +11,56 @@ export function setupLoginApprovals(app) {
     const panel = document.getElementById('loginApprovals');
     const auth = getAuth(app);
     const call = httpsCallable(getFunctions(app, 'us-central1'), 'teamsiveLoginApproval');
+    const reference = document.getElementById('employeeFaceReference');
+    const photo = document.getElementById('employeeFacePhoto');
+    const upload = document.getElementById('uploadEmployeeFacePhoto');
+    const photoStatus = document.getElementById('employeeFacePhotoStatus');
+
+    upload.addEventListener('click', async () => {
+        if (!auth.currentUser) {
+            panel.open = true;
+            email.focus();
+            photoStatus.textContent = 'Sign in as an approver under Login approvals, then save the photo.';
+            return;
+        }
+        const employeeId = reference.dataset.employeeId;
+        if (!employeeId || employeeId !== document.getElementById('empid').value.trim()) {
+            photoStatus.textContent = 'Select Edit next to the employee first.';
+            return;
+        }
+        const file = photo.files[0];
+        if (!file || !['image/jpeg', 'image/png'].includes(file.type) || file.size > 12_000_000) {
+            photoStatus.textContent = 'Choose a JPEG or PNG photo under 12 MB.';
+            return;
+        }
+        upload.disabled = true;
+        photoStatus.textContent = 'Saving…';
+        try {
+            const bitmap = await createImageBitmap(file);
+            const canvas = document.createElement('canvas');
+            try {
+                const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+                canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            } finally {
+                bitmap.close();
+            }
+            const encoded = canvas.toDataURL('image/jpeg', 0.8).split(',', 2)[1];
+            if (reference.dataset.employeeId !== employeeId) return;
+            const { data } = await call({ action: 'adminReference', employeeId, photo: encoded });
+            if (reference.dataset.employeeId === employeeId) {
+                photoStatus.textContent = data.configured ? 'Reference photo saved.' : 'Could not save the reference photo.';
+            }
+        } catch (error) {
+            if (reference.dataset.employeeId === employeeId) {
+                photoStatus.textContent = error.code?.startsWith('functions/') && error.message
+                    ? error.message : 'Could not save the reference photo.';
+            }
+        } finally {
+            upload.disabled = false;
+        }
+    });
 
     async function run(task) {
         const buttons = Array.from(panel.querySelectorAll('button'));

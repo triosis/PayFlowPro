@@ -186,6 +186,10 @@
             gap: 8px;
         }
 
+        #employeeFaceReference[hidden] {
+            display: none;
+        }
+
         label {
             font-size: 13px;
             font-weight: 500;
@@ -724,6 +728,12 @@
                     </div>
                 </div>
                 <button onclick="addEmployee()" data-i18n="save_employee">💾 Save Employee</button>
+                <div id="employeeFaceReference" class="form-group" hidden>
+                    <label for="employeeFacePhoto">Face reference photo</label>
+                    <input id="employeeFacePhoto" type="file" accept="image/jpeg,image/png">
+                    <button id="uploadEmployeeFacePhoto" type="button">Save reference photo</button>
+                    <p id="employeeFacePhotoStatus" role="status"></p>
+                </div>
             </div>
 
             <div class="card">
@@ -1087,6 +1097,10 @@
                     alert('Employee saved successfully!');
                     document.getElementById('name').value = '';
                     document.getElementById('empid').value = '';
+                    const photoField = document.getElementById('employeeFaceReference');
+                    photoField.hidden = true;
+                    delete photoField.dataset.employeeId;
+                    document.getElementById('employeeFacePhoto').value = '';
                     document.getElementById('mobile').value = '';
                     document.getElementById('role').value = '';
                     document.getElementById('salary').value = '';
@@ -1255,6 +1269,11 @@
         };
 
         window.editEmployee = (name, empId, mobile, role, branch, department, salary, punchModeValue, shiftTypeValue, shiftStartValue, shiftEndValue, status, empCompanyId, verifStatus, onboardingVal, resignDateVal, homeLat, homeLng) => {
+            const photoField = document.getElementById('employeeFaceReference');
+            photoField.dataset.employeeId = empId;
+            photoField.hidden = false;
+            document.getElementById('employeeFacePhoto').value = '';
+            document.getElementById('employeeFacePhotoStatus').textContent = `Choose a clear photo for employee ${empId}.`;
             document.getElementById('name').value = name;
             document.getElementById('empid').value = empId;
             document.getElementById('mobile').value = mobile;
