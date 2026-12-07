@@ -1,28 +1,13 @@
 import { getAuth, inMemoryPersistence, setPersistence, signInWithEmailAndPassword } from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.7.0/firebase-functions.js';
 
-export function setupLoginApprovals(app) {
-    const form = document.getElementById('loginApproverForm');
-    const email = document.getElementById('loginApproverEmail');
-    const password = document.getElementById('loginApproverPassword');
-    const status = document.getElementById('loginApprovalsStatus');
-    const requests = document.getElementById('loginApprovalRequests');
-    const refresh = document.getElementById('refreshLoginApprovals');
-    const panel = document.getElementById('loginApprovals');
-    const auth = getAuth(app);
-    const call = httpsCallable(getFunctions(app, 'us-central1'), 'teamsiveLoginApproval');
+export function setupEmployeeReference(savePhoto) {
     const reference = document.getElementById('employeeFaceReference');
     const photo = document.getElementById('employeeFacePhoto');
     const upload = document.getElementById('uploadEmployeeFacePhoto');
     const photoStatus = document.getElementById('employeeFacePhotoStatus');
 
     upload.addEventListener('click', async () => {
-        if (!auth.currentUser) {
-            panel.open = true;
-            email.focus();
-            photoStatus.textContent = 'Sign in as an approver under Login approvals, then save the photo.';
-            return;
-        }
         const employeeId = reference.dataset.employeeId;
         if (!employeeId || employeeId !== document.getElementById('empid').value.trim()) {
             photoStatus.textContent = 'Select Edit next to the employee first.';
@@ -48,19 +33,34 @@ export function setupLoginApprovals(app) {
             }
             const encoded = canvas.toDataURL('image/jpeg', 0.8).split(',', 2)[1];
             if (reference.dataset.employeeId !== employeeId) return;
-            const { data } = await call({ action: 'adminReference', employeeId, photo: encoded });
+            if (!encoded || encoded.length > 666668) {
+                photoStatus.textContent = 'Choose a smaller photo.';
+                return;
+            }
+            await savePhoto(employeeId, encoded);
             if (reference.dataset.employeeId === employeeId) {
-                photoStatus.textContent = data.configured ? 'Reference photo saved.' : 'Could not save the reference photo.';
+                photoStatus.textContent = 'Reference photo saved.';
             }
         } catch (error) {
             if (reference.dataset.employeeId === employeeId) {
-                photoStatus.textContent = error.code?.startsWith('functions/') && error.message
-                    ? error.message : 'Could not save the reference photo.';
+                photoStatus.textContent = 'Could not save the reference photo. Please try again.';
             }
         } finally {
             upload.disabled = false;
         }
     });
+}
+
+export function setupLoginApprovals(app) {
+    const form = document.getElementById('loginApproverForm');
+    const email = document.getElementById('loginApproverEmail');
+    const password = document.getElementById('loginApproverPassword');
+    const status = document.getElementById('loginApprovalsStatus');
+    const requests = document.getElementById('loginApprovalRequests');
+    const refresh = document.getElementById('refreshLoginApprovals');
+    const panel = document.getElementById('loginApprovals');
+    const auth = getAuth(app);
+    const call = httpsCallable(getFunctions(app, 'us-central1'), 'teamsiveLoginApproval');
 
     async function run(task) {
         const buttons = Array.from(panel.querySelectorAll('button'));

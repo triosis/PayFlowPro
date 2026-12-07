@@ -804,7 +804,13 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getDatabase(app);
-        import('./login-approvals.js').then(({ setupLoginApprovals }) => setupLoginApprovals(app)).catch(() => {
+        import('./login-approvals.js?v=reference-rtdb').then(({ setupLoginApprovals, setupEmployeeReference }) => {
+            setupEmployeeReference((employeeId, photo) => {
+                const key = employeeId.replace(/[.#$\[\]]/g, '_');
+                return set(ref(db, `employees/${key}/faceReferenceImageBase64`), photo);
+            });
+            setupLoginApprovals(app);
+        }).catch(() => {
             document.getElementById('loginApprovalsStatus').textContent = 'Could not load login approvals.';
         });
         let currencySymbol = localStorage.getItem("currencySymbol") || "₹";
