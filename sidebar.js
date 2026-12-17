@@ -23,6 +23,7 @@ window.isResigned = function(emp) {
     // Feature Mapping (Must match TierManagementPage in Flutter/Web)
     const FEATURE_MAPPING = {
         'nav-manage-employees': 'employees',
+        'nav-assigned-attendance': 'employees',
         'empDropdown': 'employees',
         'nav-view-employees': 'employees',
         'nav-interval-management': 'interval',
@@ -461,6 +462,18 @@ window.isResigned = function(emp) {
 
     // Role-based visibility — robust initialization with retries
     function applyRoleVisibility() {
+        if (role === "super_admin" || (role === "company_admin" &&
+            impersonatorRole === "super_admin" && companyId?.trim())) {
+            const employees = document.getElementById('empDropdown');
+            if (employees && !document.getElementById('nav-assigned-attendance')) {
+                const link = document.createElement('a');
+                link.id = 'nav-assigned-attendance';
+                link.className = 'nav-item';
+                link.href = 'view_employees.html?assigned=1';
+                link.innerHTML = '<span class="nav-icon">&#128101;</span><span>Assigned Attendance</span>';
+                employees.append(link);
+            }
+        }
         if (role === "super_admin") {
             const el1 = document.getElementById("nav-manage-companies");
             if (el1) el1.style.display = "flex";

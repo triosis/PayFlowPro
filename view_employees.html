@@ -574,7 +574,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
-        const { getDatabase, ref, cachedOnValue: onValue, get, query: dbQuery, orderByKey, startAt, endAt } = await import("./data.js?v=permissions-1");
+        const { getDatabase, ref, set, cachedOnValue: onValue, get, query: dbQuery, orderByKey, startAt, endAt } = await import("./data.js?v=permissions-1");
 
         const firebaseConfig = {
             apiKey: "AIzaSyADjMc3Jwsjlg_ajo282ZtM5jvDUuGdoRk",
@@ -598,6 +598,82 @@
         const role = localStorage.getItem("role");
         const adminBranch = localStorage.getItem("branch");
         const companyId = localStorage.getItem("companyId");
+        if (role === 'super_admin' || (role === 'company_admin' &&
+            localStorage.getItem('impersonator_role') === 'super_admin' && companyId?.trim())) {
+            const button = document.createElement('button');
+            button.textContent = 'Assigned Attendance';
+            button.style.cssText = 'background:#2563eb;color:white;padding:10px;border:0;border-radius:8px;cursor:pointer';
+            document.getElementById('monthPicker').before(button);
+            button.onclick = async () => {
+                const panel = document.createElement('dialog');
+                panel.style.cssText = 'margin:auto;padding:24px;border:none;border-radius:16px;width:min(440px,95vw);background:var(--bg-card,white);color:var(--text)';
+                panel.innerHTML = '<h3>Assigned Attendance</h3><p style="margin:12px 0">Choose who can mark attendance on an Android phone. Clear all selections and save to revoke access.</p><select style="width:100%;padding:10px"><option value="">Select attendance subadmin</option></select><div style="max-height:45vh;overflow:auto;margin:12px 0"></div><p role="status">Loading employees...</p><button disabled style="background:#2563eb;color:white;padding:10px;border:0;border-radius:8px">Save assignments</button> <button style="padding:10px">Cancel</button>';
+                document.body.append(panel);
+                panel.onclose = () => panel.remove();
+                panel.showModal();
+                const picker = panel.querySelector('select');
+                const list = panel.querySelector('div');
+                const status = panel.querySelector('[role=status]');
+                const [save,cancel] = panel.querySelectorAll('button');
+                cancel.onclick = () => panel.close();
+                const normalize = value => String(value || '').trim().toLowerCase();
+                const people = new Map();
+                try {
+                    (await get(ref(db,'employees'))).forEach(child => {
+                        const row = child.val();
+                        const scope = normalize(row.companyId);
+                        if (!scope || row.status === 'inactive' || (normalize(companyId) && scope !== normalize(companyId))) return;
+                        people.set(child.key, {companyId:scope,name:row.name || child.key,photo:!!row.faceReferenceImageBase64});
+                        picker.add(new Option((row.name || '') + ' - ' + child.key, child.key));
+                    });
+                    status.textContent = people.size ? '' : 'No eligible employees.';
+                } catch { status.textContent = 'Unable to load employees.'; return; }
+                picker.onchange = async () => {
+                    list.replaceChildren();
+                    save.disabled = true;
+                    const id = picker.value;
+                    if (!id) return;
+                    picker.disabled = true;
+                    status.textContent = 'Loading assignments...';
+                    try {
+                        const path = ref(db,'attendanceAssignments/' + id);
+                        const existing = await get(path);
+                        for (const [key,row] of people) {
+                            if (key === id || row.companyId !== people.get(id).companyId) continue;
+                            const label = document.createElement('label');
+                            label.style.cssText = 'display:block;padding:10px 0;cursor:pointer';
+                            const box = document.createElement('input');
+                            box.type = 'checkbox';
+                            box.value = key;
+                            box.checked = existing.hasChild(key);
+                            label.append(box,' ' + row.name + ' - ' + key + (row.photo ? '' : ' (face photo required)'));
+                            list.append(label);
+                        }
+                        status.textContent = '';
+                        save.disabled = false;
+                        save.onclick = async () => {
+                            const grants = Object.create(null);
+                            for (const box of list.querySelectorAll(':checked')) {
+                                const {name,companyId} = people.get(box.value);
+                                grants[box.value] = {name,companyId};
+                            }
+                            save.disabled = picker.disabled = true;
+                            try {
+                                await set(path,Object.keys(grants).length ? grants : null);
+                                panel.close();
+                            } catch {
+                                status.textContent = 'Could not save assignments.';
+                                save.disabled = picker.disabled = false;
+                            }
+                        };
+                    } catch { status.textContent = 'Could not load assignments.'; }
+                    finally { picker.disabled = false; }
+                };
+            };
+            if (new URLSearchParams(location.search).get('assigned') === '1') {
+                button.click();
+            }
+        }
 
         const urlParams = new URLSearchParams(window.location.search);
         const filterStr = urlParams.get('filter') || '';
